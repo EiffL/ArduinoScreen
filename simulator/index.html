@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spark on 16×8 LEDs</title>
+<meta name="claude:search" content="A simulator of a small 16 by 8 RGB LED display made of two square panels side by side. Pick one of seven looping animations of sparks and a little crab, change speed and brightness, pause or step through frames. A black device on a coral background; also an LED matrix preview or pixel animation player.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;color-scheme:light;background:#dd7c5c;color:#210f08;font:17px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1120px;margin:auto;padding:clamp(20px,4vw,48px) max(16px,4vw)}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;font-weight:600;margin:0 0 20px}
+canvas{display:block;width:100%;aspect-ratio:2.06;border-radius:14px;background:#0c0a0a;box-shadow:0 18px 0 -6px #a84f34}
+#pick{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin:36px 0 12px}
+button{font:500 16px Outfit,system-ui,sans-serif;min-height:46px;border:2px solid #210f08;border-radius:10px;background:none;color:inherit;cursor:pointer;padding:6px 10px}
+button[aria-pressed=true],#play{background:#210f08;color:#ffe9df}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#say{min-height:3em;margin:0 0 16px;max-width:65ch}
+#ctl{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center}
+#ctl label{display:flex;align-items:center;gap:10px;flex:1 1 220px}
+input{flex:1;accent-color:#210f08;height:44px}
+#play{min-width:96px}
+footer{margin-top:28px;padding-top:16px;border-top:2px solid #210f08;max-width:75ch}
+@media(max-width:820px){#pick{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:480px){#pick{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head><body><main>
+<h1>Spark on 16×8 LEDs</h1>
+<canvas id="c" role="img" aria-label="Simulated LED display"></canvas>
+<div id="pick"></div>
+<p id="say"></p>
+<div id="ctl">
+<button id="play">Pause</button><button id="step">Next frame</button>
+<label for="speed">Speed <input id="speed" type="range" min="0.25" max="2.5" step="0.05" value="1"></label>
+<label for="bright">Brightness <input id="bright" type="range" min="2" max="6" step="1" value="6"></label>
+</div>
+<footer>Each LED here has 8 levels of red, green and blue, like the original program, and the picture changes 25 times a second. Colours on the real panels will differ a little and need tuning by eye.</footer>
+</main><script>
+{
+const W=16,H=8,FPS=25,TAU=Math.PI*2,$=i=>document.getElementById(i);
+const clamp=x=>Math.max(0,Math.min(1,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
+// Star with n rays: brightness 0-1 at offset dx,dy. len: ray length in LEDs, turn: angle.
+const star=(dx,dy,n,len,turn)=>{
+  const r=Math.hypot(dx,dy);
+  if(len<.3)return 0;
+  const core=clamp(1.5-r);
+  let best=0;
+  for(let k=0;k<n;k++){
+    const a=turn+k*TAU/n,along=dx*Math.cos(a)+dy*Math.sin(a),off=Math.abs(dx*Math.sin(a)-dy*Math.cos(a));
+    if(along>0)best=Math.max(best,clamp(1.05-off*1.25)*clamp(len+.5-along));
+  }
+  return Math.max(core,best);
+};
+// 7x7 with rays one LED thick, like the spinner characters. Being odd-sized, they sit
+// half an LED off the exact centre of the 16x8 display.
+const GLYPHS=[
+ ['.......','.......','.......','...#...','.......','.......','.......'],
+ ['.......','.......','...#...','..###..','...#...','.......','.......'],
+ ['.......','...#...','...#...','.#####.','...#...','...#...','.......'],
+ ['.......','.#.#.#.','..###..','.#####.','..###..','.#.#.#.','.......'],
+ ['...#...','.#.#.#.','..###..','#######','..###..','.#.#.#.','...#...'],
+ ['#..#..#','.#.#.#.','..###..','#######','..###..','.#.#.#.','#..#..#']];
+const ORDER=[0,1,2,3,4,5,4,3,2,1];
+// The crab is 12x6. One 8-second loop: walk right, walk left, blink, two hops, blink.
+const crab=t=>{
+  const p=t%8;
+  let x=2,y=1,legs=0,up=false,shut=false;
+  const step=Math.floor(p*6);
+  if(p<2/3){x=2+Math.floor(p*3);legs=step%2+1}
+  else if(p<1)x=4;
+  else if(p<7/3){x=4-Math.floor((p-1)*3);legs=step%2+1}
+  else if(p<8/3)x=0;
+  else if(p<10/3){x=Math.floor((p-8/3)*3);legs=step%2+1}
+  else if(p<5)shut=p>4&&p<4.2;
+  else if(p<6.6){const h=(p-5)%.8;up=true;y=h<.4?0:1}
+  else shut=p>7.2&&p<7.4;
+  return{x,y,art:crabArt(up,shut,legs)};
+};
+const crabArt=(up,shut,legs)=>{
+  const eyes=shut?'..########..':'..#.####.#..';
+  return[
+    up?'#.########.#':'..########..',
+    up?'#.#.####.#.#':eyes,
+    '############',
+    '..########..',
+    '..#.#..#.#..',
+    ['..#.#..#.#..','..#....#....','....#....#..'][legs]];
+};
+// Every animation: (x, y, seconds) -> brightness 0-1
+const ANIMS=[
+ {name:'Bloom',say:'One spark opens from a single point, turns, and folds back.',f(x,y,t){
+   const p=t%5,len=4.2*(p<1.2?smooth(p/1.2):p<3.8?1:1-smooth((p-3.8)/1));
+   const v=star(x-7.5,y-3.5,8,len,t*.45);
+   return Math.max(v,p<.1||p>4.8?.3*clamp(1.2-Math.hypot(x-7.5,y-3.5)):0)}},
+ {name:'Thinking',say:'The spark steps through its shapes in the middle of the display.',f(x,y,t){
+   return GLYPHS[ORDER[Math.floor(t*7)%ORDER.length]][y]?.[x-4]=='#'?1:0}},
+ {name:'Crab',say:'The little crab scuttles from side to side, blinks, then hops with its claws up.',f(x,y,t){
+   const c=crab(t),row=y-c.y,col=x-c.x;
+   return c.art[row]?.[col]=='#'?1:0}},
+ {name:'Session',say:'The spark runs while Claude Code works, then the crab pops up and hops when it is done.',f(x,y,t){
+   const p=t%12;
+   if(p<20/7*2)return ANIMS[1].f(x,y,p);        // working: two full spark cycles
+   const d=p-20/7*2-.2;
+   if(d<0)return 0;
+   let top=1,up=false,shut=false;               // done: rise, three hops, stand, sink
+   if(d<.6){top=8-Math.floor(d/.6*7);up=true}
+   else if(d<3){up=true;top=(d-.6)%.8<.4?0:1}
+   else if(d<5.3)shut=d%1.5<.2;
+   else top=1+Math.floor((d-5.3)/.6*7);
+   return crabArt(up,shut,0)[y-top]?.[x-2]=='#'?1:0}},
+ {name:'Duet',say:'Two sparks, one per panel, take turns growing and spin in opposite directions.',f(x,y,t){
+   const s=.5+.5*Math.sin(t*2),L=x<8;
+   return star(x-(L?3.5:11.5),y-3.5,L?8:6,1.2+2.9*(L?s:1-s),L?t*.7:-t*.7)}},
+ {name:'Ripple',say:'The spark beats in the centre and sends rings out to both ends of the display.',f(x,y,t){
+   const p=t%2,r=Math.hypot(x-7.5,(y-3.5)),R=p*7;
+   const ring=clamp(1.2-Math.abs(r-R))*clamp(1.1-R/11)*(R>2?1:0);
+   const beat=1.6+1.5*Math.exp(-p*3);
+   return Math.max(star(x-7.5,y-3.5,8,beat,t*.3),ring*.8)}},
+ {name:'Comet',say:'A spinning spark crosses the display and leaves a fading trail that keeps twinkling.',f(x,y,t){
+   const p=t%4,cx=-4+p*7,cy=3.5+1.2*Math.sin(p*2.4),back=cx-x;
+   const head=star(x-cx,y-cy,6,2.7,t*3);
+   const h=((x*73+y*151+x*y*31)%17)/17,ty=3.5+1.2*Math.sin((x+4)/7*2.4);
+   const tail=back>1&&Math.abs(y-ty)<2.2&&h>.45?clamp(1-back/11)*(.45+.55*Math.sin(t*9+h*40)**2):0;
+   return Math.max(head,tail)}},
+];
+const c=$('c'),g=c.getContext('2d');
+let cur=0,time=1.8,last=0,run=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Colours the panels can show (0-7 per colour), dark to bright. A plain dimmed coral
+// would drift to olive at low levels, so the steps are chosen by hand.
+const RAMP=[[0,0,0],[1,0,0],[2,0,0],[4,1,0],[5,1,0],[6,2,0],[7,2,1]];
+const levels=v=>RAMP[Math.round(v*$('bright').value)];
+const seen=v=>Math.round(255*Math.pow(v/7,1/2.2));
+function draw(){
+  const w=c.width,h=c.height,pad=w*.02,P=(w-pad*3)/2,q=P/8,t=Math.floor(time*FPS)/FPS;
+  g.fillStyle='#0c0a0a';g.fillRect(0,0,w,h);
+  for(let p=0;p<2;p++){g.fillStyle='#191515';g.fillRect(pad+p*(P+pad),(h-P)/2,P,P)}
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const p=x>>3,X=pad+p*(P+pad)+((x&7)+.5)*q,Y=(h-P)/2+(y+.5)*q,l=levels(ANIMS[cur].f(x,y,t));
+    const lit=l[0]+l[1]+l[2]>0,rgb=l.map(seen);
+    if(lit){const a=g.createRadialGradient(X,Y,q*.3,X,Y,q*.95);a.addColorStop(0,`rgba(${rgb},.38)`);a.addColorStop(1,`rgba(${rgb},0)`);g.fillStyle=a;g.fillRect(X-q,Y-q,q*2,q*2)}
+    g.beginPath();g.arc(X,Y,q*.41,0,TAU);g.fillStyle=lit?`rgb(${rgb})`:'#2d2726';g.fill();
+  }
+}
+function pick(i){cur=i;$('say').textContent=ANIMS[i].say;[...$('pick').children].forEach((b,k)=>b.setAttribute('aria-pressed',k==i));draw()}
+function label(){$('play').textContent=run?'Pause':'Play'}
+$('pick').innerHTML=ANIMS.map(a=>`<button>${a.name}</button>`).join('');
+[...$('pick').children].forEach((b,i)=>b.onclick=()=>{history.replaceState(null,'','#'+ANIMS[i].name.toLowerCase());pick(i)});
+$('play').onclick=()=>{run=!run;label()};
+$('step').onclick=()=>{run=false;label();time+=1/FPS;draw()};
+$('bright').oninput=draw;
+const ro=new ResizeObserver(()=>{const d=Math.min(devicePixelRatio||1,2);c.width=c.clientWidth*d;c.height=c.clientHeight*d;draw()});ro.observe(c);
+const go=()=>pick(Math.max(0,ANIMS.findIndex(a=>'#'+a.name.toLowerCase()==location.hash)));
+addEventListener('hashchange',go);go();label();
+requestAnimationFrame(function loop(n){const d=Math.min(.1,(n-last)/1000);last=n;if(run){time+=d*$('speed').value;draw()}requestAnimationFrame(loop)});
+}
+</script></body></html>

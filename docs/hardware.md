@@ -48,6 +48,11 @@ It shares the serial port with USB. Settings read from the device:
 To enter command mode, send `+++` **without** a line ending at 115200 baud; it
 answers `Enter AT Mode`. End each command with CR LF, and leave with `AT+EXIT`.
 
+The board advertises itself as **Calenduino**. Its serial port is the characteristic
+`dfb1` of the service `dfb0`: bytes written there reach the main chip as if they came
+from USB. While a Bluetooth connection is open, USB cannot be used to talk to the main
+chip.
+
 The board has a small switch. On versions before V1.7, an AT/NORM switch selected
 command mode; from V1.8 the typed commands replace it, and a
 [forum post](https://www.dfrobot.com/forum/topic/3161) says it no longer has any
@@ -134,6 +139,11 @@ void showRow(uint8_t row, const uint8_t r[2], const uint8_t g[2], const uint8_t 
 }
 ```
 
+### Orientation
+
+The panels are mounted upside down in the case: row 0 is at the bottom. The firmware
+turns the picture by 180° (`ROTATED`).
+
 ### Colours
 
 Each LED is only on or off, which gives 7 colours besides black. The
@@ -143,7 +153,6 @@ most 70% of the scans.
 
 ### Unknown
 
-- Which way up row 0 and column 0 are in the device.
 - Current actually drawn.
 
 ## Real-time clock

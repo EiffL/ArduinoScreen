@@ -30,15 +30,18 @@ The wires near D0, D1 and RESET were off by then. `avrdude` still failed with th
 off, and the script was never tried with them on. If the connection stops working
 once they are back, suspect them first.
 
-### Uploading: to do
+### Uploading
 
-No upload has been tried. The usual upload uses `avrdude`, so expect it to fail the
-same way. The reading script would need to be extended to write. A sensible first
-test is to write the original program back, then read it again and compare.
+`tools/upload.py` uploads with this timing, then reads everything back to check it. It
+refuses to touch the bootloader (`0x7E00` and up), so a failed upload can be repeated.
+Stop the background service first, as it may hold the USB port:
 
-- Never write the last 512 bytes (`0x7E00` and up): that is the bootloader.
-- Do not reinstall the bootloader. It works, and that usually erases the chip.
-- The EEPROM has not been backed up. The original program does not use it.
+```
+systemctl --user stop arduino-screen
+arduino-cli compile -b arduino:avr:uno --output-dir build firmware/screen
+tools/upload.py build/screen.ino.hex
+systemctl --user start arduino-screen
+```
 
 ### Opening the port restarts the program
 
@@ -68,6 +71,9 @@ For new code, especially if it receives data over USB or Bluetooth:
 - Light **one row per interrupt** and return, instead of a full refresh.
 - Set bits with direct port access rather than `digitalWrite()`.
 - Take the time from the clock chip, not from `millis()`, if blocking remains.
+
+`firmware/screen` does the first two: 119 refreshes per second, and 40 of 40 bursts of
+commands at full speed understood in the simulator.
 
 ### Memory
 

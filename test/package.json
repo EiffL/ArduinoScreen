@@ -1,0 +1,1 @@
+{"private": true, "scripts": {"test": "node simulate.cjs"}, "devDependencies": {"avr8js": "0.21.2"}}
