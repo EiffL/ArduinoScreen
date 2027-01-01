@@ -6,6 +6,7 @@
 "auto" tries Bluetooth, then USB. Commands to a running service:
     screen_service.py --test      show each state for a few seconds
     screen_service.py --pattern   show the test pattern for 20 seconds
+    screen_service.py --scenes    play every idle scene once
 """
 import argparse, json, os, signal, socket, sys, threading, time
 
@@ -15,6 +16,9 @@ from sessions import Sessions
 SOCKET = os.path.join(os.environ.get('XDG_RUNTIME_DIR', '/tmp'), 'arduino-screen.sock')
 REPEAT = 5           # seconds between reminders, so the display knows we are alive
 RETRY = 15
+# In the order of the firmware
+SCENES = ('Wink', 'Look around', 'Stroll', 'Snooze', 'Bubbles', 'Stretch', 'Butterfly', 'Snowfall',
+          'Umbrella', 'Tide', 'Fishing', 'Tea', 'Music', 'Little friend', 'Starry night')
 
 
 class Display(threading.Thread):
@@ -74,6 +78,14 @@ def pattern():
     s.sendto(json.dumps({'show': 'T', 'seconds': 20}).encode(), SOCKET)
 
 
+def scenes():
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    for letter, name in zip('abcdefghijklmno', SCENES):
+        print(name)
+        s.sendto(json.dumps({'show': 'S' + letter, 'seconds': 10}).encode(), SOCKET)
+        time.sleep(8)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--link', choices=['auto', 'bluetooth', 'usb'], default='auto')
@@ -82,11 +94,14 @@ def main():
     ap.add_argument('--brightness', type=int, choices=range(10), default=6)
     ap.add_argument('--test', action='store_true')
     ap.add_argument('--pattern', action='store_true')
+    ap.add_argument('--scenes', action='store_true')
     args = ap.parse_args()
     if args.test:
         return test()
     if args.pattern:
         return pattern()
+    if args.scenes:
+        return scenes()
 
     links = [Bluetooth(args.address)] if args.link != 'usb' else []
     if args.link != 'bluetooth':

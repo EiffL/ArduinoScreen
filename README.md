@@ -8,7 +8,7 @@ over Bluetooth.
 | Orange spark, growing and shrinking | Claude Code is working |
 | Crab waving one claw, then the other | It needs your permission or an answer |
 | Crab popping up and hopping | It is done |
-| Dim crab, blinking now and then | Idle; dark after 10 minutes |
+| Dim crab, with a little scene about once a minute | Idle; only the dimmest scenes after 30 minutes |
 
 With several sessions open, the first of these that applies to any of them is shown, so
 the crab only hops once all of them are done.
@@ -47,6 +47,7 @@ copy in `settings.json.before-screen`. `host/install.py --remove` undoes both.
 
 ```
 host/screen_service.py --test             # show each state
+host/screen_service.py --scenes           # play every idle scene once
 host/screen_service.py --pattern          # test pattern: F at the top left, then red, green, blue
 journalctl --user -u arduino-screen -f    # what the service is doing
 ```
@@ -73,6 +74,7 @@ cd test && npm install && npm test            # the compiled firmware, in a simu
 
 `simulator/index.html` previews animations in a browser, including ones not in the firmware.
 `simulator/crab.html` adjusts the crab's shape and timing there; it does not change the board.
+`simulator/animations.html` shows the crab's idle scenes, and ideas that are not in the firmware.
 
 ## More
 
