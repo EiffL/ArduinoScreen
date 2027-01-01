@@ -72,6 +72,7 @@ cd test && npm install && npm test            # the compiled firmware, in a simu
 ```
 
 `simulator/index.html` previews animations in a browser, including ones not in the firmware.
+`simulator/crab.html` adjusts the crab's shape and timing there; it does not change the board.
 
 ## More
 

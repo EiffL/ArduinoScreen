@@ -41,11 +41,11 @@ const count = p => p.join('').split('#').length - 1;
 
 run(.3);
 let p = picture(); print('Idle', p);
-assert.deepStrictEqual(p, ['................', '....########....', '....#.####.#....', '..############..', '....########....', '....#.#..#.#....', '....#.#..#.#....', '................']);
+assert.deepStrictEqual(p, ['................', '....########....', '....#.####.#....', '...##########...', '...##########...', '....########....', '....#.#..#.#....', '....#.#..#.#....']);
 const f0 = frames; run(1); console.log('Refreshes per second:', frames - f0); assert(frames - f0 > 80);
 
 send('W'); run(.62); p = picture(); print('Working', p); assert.strictEqual(p[3], '....#######.....');
-send('P'); run(.25); p = picture(); print('Permission', p); assert.strictEqual(p[1], '....##########..'.replace('##########..', '########.#..'));
+send('P'); run(.25); p = picture(); print('Permission', p); assert.strictEqual(p[1], '....########.#..');
 send('D'); run(.3); print('Done, rising', picture()); run(.4); p = picture(); print('Done, hop', p); assert.strictEqual(p[0], '..#.########.#..');
 send('#F42'); run(.1); p = picture(); assert.strictEqual(p[1], '....########....'); send('?'); output = ''; run(.1); assert(output.includes('state=#'));
 reset(); since = cpu.cycles; run(.5); settle(); since = cpu.cycles; { const [r, g, b] = light[4][8]; console.log('Colour #F42 gives', [r, g, b].map(v => (v / r * 15).toFixed(1)).join(' ')); assert(Math.abs(g / r * 15 - 4) < .4 && Math.abs(b / r * 15 - 2) < .4); }
@@ -60,5 +60,5 @@ send('9'); run(.05); reset(); since = cpu.cycles; run(.5); settle(); since = cpu
 send('0'); run(.05); reset(); since = cpu.cycles; const fr = frames; run(.5); settle(); since = cpu.cycles; const lo = light.flat(2).reduce((x, y) => x + y);
 console.log('Brightness 0 / 9:', (lo / hi).toFixed(2), ' refreshes per second at 0:', (frames - fr) * 2); assert(lo < hi * .6);
 send('6O'); run(.1); assert.strictEqual(count(picture()), 0);
-if (process.argv[2] === 'long') { send('W'); run(21); p = picture(); assert.strictEqual(p[3], '..############..'); console.log('Falls back to idle without the computer'); }
+if (process.argv[2] === 'long') { send('W'); run(21); p = picture(); assert.strictEqual(p[3], '...##########...'); console.log('Falls back to idle without the computer'); }
 console.log('All checks passed');

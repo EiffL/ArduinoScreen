@@ -114,20 +114,31 @@ void drawSpark(uint32_t t) {
   for (uint8_t y = 0; y < 7; y++) drawRow(4, y, pgm_read_byte(&SPARK[shape][y]), 7, FULL);
 }
 
+// The crab, drawn on the whole display with simulator/crab.html; leftmost LED = bit 15
+const uint16_t CRAB[H] PROGMEM = {
+  0b0000000000000000,
+  0b0000111111110000,
+  0b0000101111010000,
+  0b0001111111111000,
+  0b0001111111111000,
+  0b0000111111110000,
+  0b0000101001010000,
+  0b0000101001010000};
+const uint8_t EYE_ROW = 2, CLAW_TOP = 1, CLAW_BOTTOM = 2;
+const uint16_t EYES = 0b0000010000100000;             // dark, lit in a blink
+const uint16_t LEFT_CLAW = 0b0010000000000000, RIGHT_CLAW = 0b0000000000000100;
 const uint8_t LEFT_UP = 1, RIGHT_UP = 2, BLINK = 4;
 
-void drawCrab(int8_t x, int8_t y, uint8_t pose, uint8_t colour) {   // 12x6
-  uint16_t top = 0b001111111100, eyes = 0b001011110100, arms = 0b001111111100;
-  if (pose & BLINK) eyes = top;
-  if (pose & LEFT_UP)  { top |= 0b100000000000; eyes |= 0b100000000000; }
-  if (pose & RIGHT_UP) { top |= 1; eyes |= 1; }
-  arms = 0b111111111111;
-  drawRow(x, y, top, 12, colour);
-  drawRow(x, y + 1, eyes, 12, colour);
-  drawRow(x, y + 2, arms, 12, colour);
-  drawRow(x, y + 3, 0b001111111100, 12, colour);
-  drawRow(x, y + 4, 0b001010010100, 12, colour);
-  drawRow(x, y + 5, 0b001010010100, 12, colour);
+void drawCrab(int8_t down, uint8_t pose, uint8_t colour) {   // moved down by this many LEDs
+  for (uint8_t y = 0; y < H; y++) {
+    uint16_t bits = pgm_read_word(&CRAB[y]);
+    if (y == EYE_ROW && (pose & BLINK)) bits |= EYES;
+    if (y >= CLAW_TOP && y <= CLAW_BOTTOM) {
+      if (pose & LEFT_UP) bits |= LEFT_CLAW;
+      if (pose & RIGHT_UP) bits |= RIGHT_CLAW;
+    }
+    drawRow(0, y + down, bits, W, colour);
+  }
 }
 
 // ------------------------------------------------------------------ states
@@ -147,22 +158,22 @@ void draw(uint32_t t) {
   switch (state) {
     case 'W': drawSpark(t); break;
     case 'P':                            // waves one claw, then the other
-      drawCrab(2, 1, (t / 1200 & 1) ? (t / 200 & 1 ? LEFT_UP : 0)
-                                    : (t / 200 & 1 ? RIGHT_UP : 0), FULL);
+      drawCrab(0, (t / 1200 & 1) ? (t / 200 & 1 ? LEFT_UP : 0)
+                                 : (t / 200 & 1 ? RIGHT_UP : 0), FULL);
       break;
     case 'D':
-      if (t < 600)       drawCrab(2, 8 - t * 7 / 600, LEFT_UP | RIGHT_UP, FULL);
-      else if (t < 3000) drawCrab(2, (t - 600) % 800 < 400 ? 0 : 1, LEFT_UP | RIGHT_UP, FULL);
-      else               drawCrab(2, 1, t % 3000 < 200 ? BLINK : 0, FULL);
+      if (t < 600)       drawCrab(7 - t * 7 / 600, LEFT_UP | RIGHT_UP, FULL);
+      else if (t < 3000) drawCrab((t - 600) % 800 < 400 ? -1 : 0, LEFT_UP | RIGHT_UP, FULL);
+      else               drawCrab(0, t % 3000 < 200 ? BLINK : 0, FULL);
       break;
-    case '#': drawCrab(2, 1, 0, PICKED); break;
+    case '#': drawCrab(0, 0, PICKED); break;
     case 'T':
       for (uint8_t y = 0; y < 7; y++) drawRow(1, y, y == 0 ? 0b1111 : y == 3 ? 0b1110 : 0b1000, 4, FULL);
       for (uint8_t i = 0; i < 3; i++)
         for (uint8_t y = 2; y < 5; y++) drawRow(7 + 3 * i, y, 0b11, 2, FULL + 1 + i);
       break;
     case 'I':
-      if (t < SLEEP_TIME) drawCrab(2, 1, t % 5000 < 250 ? BLINK : 0, DIM);
+      if (t < SLEEP_TIME) drawCrab(0, t % 5000 < 250 ? BLINK : 0, DIM);
       break;
   }
 }

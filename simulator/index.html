@@ -59,7 +59,7 @@ const GLYPHS=[
  ['...#...','.#.#.#.','..###..','#######','..###..','.#.#.#.','...#...'],
  ['#..#..#','.#.#.#.','..###..','#######','..###..','.#.#.#.','#..#..#']];
 const ORDER=[0,1,2,3,4,5,4,3,2,1];
-// The crab is 12x6. One 8-second loop: walk right, walk left, blink, two hops, blink.
+// The crab is 12x7 with its claws up. One 8-second loop: walk right, walk left, blink, two hops, blink.
 const crab=t=>{
   const p=t%8;
   let x=2,y=1,legs=0,up=false,shut=false;
@@ -79,7 +79,8 @@ const crabArt=(up,shut,legs)=>{
   return[
     up?'#.########.#':'..########..',
     up?'#.#.####.#.#':eyes,
-    '############',
+    '.##########.',
+    '.##########.',
     '..########..',
     '..#.#..#.#..',
     ['..#.#..#.#..','..#....#....','....#....#..'][legs]];
